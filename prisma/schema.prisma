@@ -1,0 +1,226 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String?
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime
+  updatedAt     DateTime
+  sessions      Session[]
+  accounts      Account[]
+  cards         Card[]
+
+  role       String?
+  banned     Boolean?  @default(false)
+  banReason  String?
+  banExpires DateTime?
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  impersonatedBy String?
+
+  @@unique([token])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@map("verification")
+}
+
+model Card {
+  id                     String      @id @default(nanoid())
+  pakej                  String      @default("basic")
+  namaPengantinLelaki    String
+  namaIbuLelaki          String
+  namaAyahLelaki         String
+  namaPengantinPerempuan String
+  namaIbuPerempuan       String
+  namaAyahPerempuan      String
+  namaComboPasangan      String
+  tarikh                 DateTime
+  dateChangeCount        Int         @default(0)
+  alamatLokasi           String
+  lokasi                 String
+  masa                   String
+  linkGmap               String?
+  namaBank               String
+  namaPenerimaAkaun      String
+  noAkaunBank            String
+  qrCode                 String? // Storing URL/ID of the uploaded QR code
+  ucapanAluan            String
+  doa                    String
+  rsvp                   Boolean     @default(false)
+  songId                 String?
+  song                   Song?       @relation(fields: [songId], references: [id], onDelete: SetNull)
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+  userId                 String
+  user                   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aturCara               Program[]
+  hubungi                Contact[]
+  rsvps                  Rsvp[]
+  images                 CardImage[]
+
+  // Optional link to a structured CardDesign that contains all design assets
+  cardDesignId String?
+  cardDesign   CardDesign? @relation(fields: [cardDesignId], references: [id], onDelete: SetNull)
+
+  // FontUtama fields
+  fontUtama      String
+  warnaFontUtama String
+
+  // FontSekunder fields
+  fontSekunder      String
+  warnaFontSekunder String
+
+  warnaCountdown String @default("#000000")
+
+  @@index([cardDesignId])
+  @@index([songId])
+  @@map("card")
+}
+
+model CardImage {
+  id        String   @id @default(nanoid())
+  cardId    String
+  card      Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  url       String
+  key       String // S3/R2 object key for server-side management
+  createdAt DateTime @default(now())
+
+  @@unique([cardId, key])
+  @@map("card_image")
+}
+
+model CardDesign {
+  id   String  @id @default(nanoid())
+  name String?
+
+  // New required fields
+  category String @default("wedding") // "wedding", "others"
+  tags     String @default("none") // "new", "hot", "popular", "none"
+  style    String @default("elegant") // "elegant", "modern", "classic"
+
+  // Required thumbnail for design preview
+  thumbnailUrl String?
+  thumbnailKey String?
+
+  // Required assets
+  backgroundFrontUrl   String
+  backgroundFrontKey   String
+  contentBackgroundUrl String
+  contentBackgroundKey String
+
+  // Optional corner elements (rendered if present)
+  cornerTopLeftUrl     String?
+  cornerTopLeftKey     String?
+  cornerTopRightUrl    String?
+  cornerTopRightKey    String?
+  cornerBottomLeftUrl  String?
+  cornerBottomLeftKey  String?
+  cornerBottomRightUrl String?
+  cornerBottomRightKey String?
+
+  createdAt DateTime @default(now())
+  cards     Card[]
+
+  @@map("card_design")
+}
+
+model Program {
+  id     String @id @default(nanoid())
+  masa   String
+  acara  String
+  cardId String
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@map("program")
+}
+
+model Contact {
+  id     String @id @default(nanoid())
+  nama   String
+  nombor String
+  cardId String
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@map("contact")
+}
+
+model Rsvp {
+  id        String   @id @default(nanoid())
+  nama      String
+  bilangan  Int      @default(1)
+  status    String   @default("hadir") // "hadir" or "tidak_hadir"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cardId    String
+  card      Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@map("rsvp")
+}
+
+model Song {
+  id        String   @id @default(nanoid())
+  name      String
+  url       String
+  key       String   @unique // R2 object key for server-side management
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cards     Card[]
+
+  @@map("song")
+}
